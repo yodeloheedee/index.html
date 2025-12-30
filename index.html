@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>티세의 생일 퀴즈 챌린지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard JP 폰트 로드 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-jp.min.css" />
+    <style>
+        :root {
+            --font-main: 'Pretendard JP', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: #F8FAFC;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        * {
+            font-family: var(--font-main) !important;
+        }
+
+        .quiz-card {
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+        }
+
+        .progress-transition {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .timer-transition {
+            transition: width 1s linear;
+        }
+
+        .btn-active:active {
+            transform: scale(0.96);
+            background-color: #EEF2FF;
+        }
+
+        .break-keep {
+            word-break: keep-all;
+        }
+        
+        #fail-notif {
+            min-width: 280px;
+            white-space: nowrap;
+        }
+
+        .hint-badge {
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+
+        /* 이미지 컨테이너 스타일 */
+        .profile-wrapper {
+            width: 120px;
+            height: 120px;
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        .profile-circle {
+            width: 100%;
+            height: 100%;
+            background-color: #EEF2FF;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 4px solid #E0E7FF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .fallback-icon {
+            font-size: 4rem;
+        }
+
+        /* 한자 중앙 정렬 스타일 */
+        .hanja-display {
+            display: block;
+            text-align: center;
+            font-size: 2rem;
+            margin-top: 1rem;
+            color: #4F46E5;
+            letter-spacing: 0.2em;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 bg-slate-50">
+
+    <div id="app" class="w-full max-w-md h-[760px] flex flex-col">
+        
+        <!-- 시작 화면 -->
+        <div id="start-screen" class="flex-1 flex flex-col items-center justify-center bg-white rounded-[2.5rem] p-10 text-center quiz-card border border-slate-100">
+            <div class="profile-wrapper">
+                <div class="profile-circle">
+                    <span class="fallback-icon">🥳</span>
+                </div>
+            </div>
+            <h1 class="text-3xl font-extrabold text-slate-900 mb-4 tracking-tight">티세의 생일 퀴즈 챌린지</h1>
+            <p class="text-slate-500 mb-10 leading-relaxed break-keep font-medium">
+                총 10문제를 연속으로 맞히면 성공!<br>
+                <span class="text-indigo-600 font-bold underline decoration-indigo-200 underline-offset-4">문제당 15초의 제한시간이 있습니다.</span>
+            </p>
+            <button onclick="startQuiz()" class="w-full py-5 bg-indigo-600 text-white font-bold rounded-2xl text-xl shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                도전 시작
+            </button>
+        </div>
+
+        <!-- 퀴즈 화면 -->
+        <div id="quiz-screen" class="hidden flex-1 flex flex-col bg-white rounded-[2.5rem] p-6 quiz-card border border-slate-100 relative overflow-hidden">
+            <!-- 상단 타이머 바 -->
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-slate-50">
+                <div id="timer-bar" class="h-full bg-indigo-500 timer-transition" style="width: 100%"></div>
+            </div>
+
+            <!-- 중앙 상단 타이머 숫자 -->
+            <div class="flex flex-col items-center mt-6 mb-2">
+                <div id="timer-text" class="text-6xl font-black text-indigo-600 tabular-nums tracking-tighter transition-all duration-300">15</div>
+                <div id="timer-label" class="text-[11px] font-black text-slate-300 tracking-[0.2em] uppercase mt-2">Time Remaining</div>
+            </div>
+
+            <div class="flex items-center justify-between mb-4">
+                <div class="px-4 py-1.5 bg-indigo-50 rounded-full">
+                    <span id="q-count" class="text-indigo-700 font-extrabold text-xs">QUESTION 01</span>
+                </div>
+                <span id="q-progress-text" class="text-slate-400 font-bold text-xs tabular-nums">1 / 10</span>
+            </div>
+            
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mb-6">
+                <div id="progress-bar" class="h-full bg-indigo-600 progress-transition" style="width: 10%"></div>
+            </div>
+
+            <div class="flex-1 flex flex-col justify-center mb-6 px-2 overflow-y-auto">
+                <h2 id="question" class="text-xl font-bold text-slate-800 text-left break-keep leading-snug tracking-tight">
+                    문제를 불러오는 중...
+                </h2>
+            </div>
+
+            <div id="options" class="grid grid-cols-1 gap-4 mb-2">
+                <!-- 선택지 버튼 동적 생성 -->
+            </div>
+        </div>
+
+        <!-- 성공 화면 -->
+        <div id="success-screen" class="hidden flex-1 flex flex-col items-center justify-center bg-white rounded-[2.5rem] p-8 text-center quiz-card border border-slate-100">
+            <div class="profile-wrapper animate-bounce">
+                <div class="profile-circle border-yellow-300 bg-yellow-50">
+                    <span class="fallback-icon">👑</span>
+                </div>
+            </div>
+            <h1 class="text-3xl font-extrabold text-slate-900 mb-2">미션 클리어!</h1>
+            <div class="bg-indigo-600 text-white px-10 py-5 rounded-3xl font-black text-4xl mb-8 tracking-widest shadow-xl shadow-indigo-100 hint-badge">
+                힌트 (7, 2)
+            </div>
+            <p class="text-slate-500 mb-10 leading-relaxed break-keep font-medium">
+                축하합니다! 10문제를 완벽하게 맞히셨습니다.<br>
+                당신은 진정한 <span class="text-indigo-600 font-bold">상식 전문가</span>이자 <span class="text-indigo-600 font-bold">티세 전문가</span>입니다!
+            </p>
+            <button onclick="resetApp()" class="w-full py-5 bg-slate-900 text-white font-bold rounded-2xl text-xl hover:bg-black active:scale-95 transition-all">
+                다시 도전하기
+            </button>
+        </div>
+
+        <!-- 실패 알림 -->
+        <div id="fail-notif" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-900/98 text-white px-12 py-12 rounded-[3rem] font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-500 transform scale-75 z-50 text-center border border-white/10 backdrop-blur-md">
+            <div id="fail-icon" class="text-6xl mb-5">❌</div>
+            <div id="fail-title" class="text-3xl font-black mb-2">오답입니다!</div>
+            <div class="text-slate-400 font-semibold text-lg">처음부터 다시 도전하세요.</div>
+        </div>
+    </div>
+
+    <script>
+        // 원본 문제 배열
+        const masterQuestions = [
+            { 
+                q: "프랑스어로 \"토지\", \"토양\" 또는 \"풍토\"를 뜻하는 고유 단어이다. 주로 포도주가 만들어지는 자연 환경 또는 자연 환경으로 인한 포도주의 독특한 향미를 뜻하며, 지리, 기후, 재배법 등의 상호 작용을 아우른다.", 
+                a: ["아라베스크(Arabesque)", "테루아(Terroir)", "에스쁘아(Espoir)", "에투알(Étoile)"] 
+            },
+            { 
+                q: "특정 중앙 서버가 아닌, 네트워크 참여자 모두가 거래 기록의 복사본을 공유하고 동기화하여 공동 관리하는 기술로, 블록체인이 대표적인 예시이다.", 
+                a: ["데이터 마이닝(Data Mining)", "분산원장기술(Distributed Ledger Technology)", "머신러닝(Machine Learning)", "오픈소스(Open Source)"] 
+            },
+            {
+                q: "미국 연방준비제도(FRB)가 연간 8차례 발표하는 미국 경제 동향 종합 보고서의 비공식 명칭이다. 12개 지역 연준의 상황을 담는다.",
+                a: ["그린 북(Green Book)", "베이지 북 (Beige Book)", "옐로 북(Yellow Book)", "블루 북(Blue Book)"]
+            },
+            {
+                q: "다음 사자성어의 독음을 고르시오.<br><span class='hanja-display'>甘呑苦吐</span>",
+                a: ["토사구팽", "감탄고토", "노픽노챗", "일사천리"]
+            },
+            {
+                q: "성리학에서 만물의 근원인 ‘이(理)’와 현상적 존재인 ‘기(氣)’가 본질적으로 하나의 존재이며 분리될 수 없다고 보는 이론이다.",
+                a: ["대륙 합리론(大陸合理論)", "이기일원론(理氣一元論)", "변증법적 유물론(辨證法的唯物論)", "단성론(單性論)"]
+            },
+            {
+                q: "다음 중 티세가 싫어하는 음식은?",
+                a: ["오이", "달걀 노른자", "건포도가 든 빵", "하와이안 피자"]
+            },
+            {
+                q: "다음 중 티세의 사주팔자 중 일주(日柱)는?",
+                a: ["병인(丙寅)일주", "계유(癸酉)일주", "갑신(甲申)일주", "무술(戊戌) 일주"]
+            },
+            {
+                q: "티세의 현재 사용하고 있는 트위터 계정 개설일은?",
+                a: ["2025년 6월", "2025년 7월", "2025년 8월", "2025년 9월"]
+            },
+            {
+                q: "다음 중 티세의 고향은?",
+                a: ["경상북도 영천시", "경상북도 영주시", "경상북도 경주시", "경상북도 안동시"]
+            },
+            {
+                q: "다음 중 티세가 복무했던 부대는?",
+                a: ["해군 작전사령부", "해군 제1함대사령부", "해군 제3함대사령부", "해군 진해기지사령부"]
+            }
+        ];
+
+        let shuffledQuestions = [];
+        let currentIndex = 0;
+        let timeLeft = 15;
+        let timerInterval = null;
+
+        function showScreen(id) {
+            ['start-screen', 'quiz-screen', 'success-screen'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function shuffleQuestions() {
+            shuffledQuestions = [...masterQuestions].sort(() => Math.random() - 0.5);
+        }
+
+        function startQuiz() {
+            currentIndex = 0;
+            shuffleQuestions();
+            showScreen('quiz-screen');
+            loadQuestion();
+        }
+
+        function stopTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+        }
+
+        function startTimer() {
+            stopTimer();
+            timeLeft = 15;
+            updateTimerUI();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerUI();
+                
+                if (timeLeft <= 0) {
+                    stopTimer();
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const timerBar = document.getElementById('timer-bar');
+            const timerText = document.getElementById('timer-text');
+            const timerLabel = document.getElementById('timer-label');
+            const percentage = (timeLeft / 15) * 100;
+            
+            timerBar.style.width = `${percentage}%`;
+            timerText.innerText = timeLeft;
+            
+            if (timeLeft <= 10) {
+                timerBar.className = 'h-full bg-rose-500 timer-transition';
+                timerText.className = 'text-6xl font-black text-rose-500 tabular-nums tracking-tighter transition-all duration-300 scale-110';
+                timerLabel.className = 'text-[11px] font-black text-rose-300 tracking-[0.2em] uppercase mt-2';
+                
+                if (timeLeft <= 5) {
+                    timerText.classList.add('animate-pulse');
+                }
+            } else {
+                timerBar.className = 'h-full bg-indigo-600 timer-transition';
+                timerText.className = 'text-6xl font-black text-indigo-600 tabular-nums tracking-tighter transition-all duration-300';
+                timerLabel.className = 'text-[11px] font-black text-slate-300 tracking-[0.2em] uppercase mt-2';
+                timerText.classList.remove('animate-pulse');
+            }
+        }
+
+        function handleTimeOut() {
+            showFailNotif("시간 초과!");
+            resetApp();
+        }
+
+        function loadQuestion() {
+            if (currentIndex >= shuffledQuestions.length) {
+                stopTimer();
+                showScreen('success-screen');
+                return;
+            }
+
+            const currentData = shuffledQuestions[currentIndex];
+            const correctAnswer = currentData.a[1];
+            const shuffledOptions = [...currentData.a].sort(() => Math.random() - 0.5);
+
+            document.getElementById('q-count').innerText = `QUESTION ${String(currentIndex + 1).padStart(2, '0')}`;
+            document.getElementById('q-progress-text').innerText = `${currentIndex + 1} / ${shuffledQuestions.length}`;
+            document.getElementById('progress-bar').style.width = `${((currentIndex + 1) / shuffledQuestions.length) * 100}%`;
+            
+            // 문제 번호 동적 생성
+            document.getElementById('question').innerHTML = `${currentIndex + 1}. ${currentData.q}`;
+
+            const optionsDiv = document.getElementById('options');
+            optionsDiv.innerHTML = '';
+
+            shuffledOptions.forEach((opt) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full py-5 px-6 text-center border-2 border-slate-100 rounded-[1.5rem] font-bold text-slate-700 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-800 btn-active transition-all text-lg shadow-sm bg-white";
+                btn.innerText = opt;
+                btn.onclick = () => handleAnswer(opt === correctAnswer);
+                optionsDiv.appendChild(btn);
+            });
+
+            startTimer();
+        }
+
+        function handleAnswer(isCorrect) {
+            stopTimer();
+            if (isCorrect) {
+                currentIndex++;
+                loadQuestion();
+            } else {
+                showFailNotif("오답입니다!");
+                resetApp();
+            }
+        }
+
+        function showFailNotif(title) {
+            const notif = document.getElementById('fail-notif');
+            document.getElementById('fail-title').innerText = title;
+            document.getElementById('fail-icon').innerText = title === "시간 초과!" ? "⏳" : "❌";
+            
+            notif.classList.remove('opacity-0', 'scale-75', 'pointer-events-none');
+            notif.classList.add('opacity-100', 'scale-100');
+            
+            setTimeout(() => {
+                notif.classList.remove('opacity-100', 'scale-100');
+                notif.classList.add('opacity-0', 'scale-75', 'pointer-events-none');
+            }, 2000);
+        }
+
+        function resetApp() {
+            stopTimer();
+            showScreen('start-screen');
+        }
+    </script>
+</body>
+</html>
+
